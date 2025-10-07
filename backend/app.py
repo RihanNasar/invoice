@@ -16,6 +16,11 @@ import time
 from difflib import SequenceMatcher
 
 # ---------------------------
+# Configuration: Choose PDF extraction method
+# ---------------------------
+USE_GEMINI_OCR_FOR_PDF = True  # Set to False to use PyPDF2 instead
+
+# ---------------------------
 # FastAPI setup
 # ---------------------------
 app = FastAPI(title="Lightning-Fast Invoice-PO Smart Matcher & Validator")
@@ -34,7 +39,7 @@ app.add_middleware(
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AIzaSyAmwBONGLBFfYp7J1Qp2dSgy7XKaAGFNo0")
 configure(api_key=GEMINI_API_KEY)
 
-# Create a single model instance for reuse
+# Create a single model instance for reuse with vision support
 gemini_model = GenerativeModel('gemini-2.5-flash')
 
 # ---------------------------
@@ -74,24 +79,58 @@ def hash_text(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 # ---------------------------
-# PDF Text Extraction (Cached)
+# PDF Text Extraction - Dual Method Support (Cached)
 # ---------------------------
 async def extract_pdf_text(file_bytes: bytes, file_hash: str) -> Optional[str]:
-    cache_key = f"pdf_{file_hash}"
+    """
+    Extract text from PDF using either:
+    1. Gemini OCR (USE_GEMINI_OCR_FOR_PDF = True) - Better for scanned/image PDFs
+    2. PyPDF2 (USE_GEMINI_OCR_FOR_PDF = False) - Faster for text-based PDFs
+    """
+    cache_key = f"pdf_{file_hash}_{'gemini' if USE_GEMINI_OCR_FOR_PDF else 'pypdf'}"
     cached = text_cache.get(cache_key)
     if cached:
         print(f"✓ Cache hit: PDF {file_hash[:8]}")
         return cached
     
     try:
-        pdf_file = io.BytesIO(file_bytes)
-        pdf_reader = PyPDF2.PdfReader(pdf_file)
-        text = "\n".join([page.extract_text() or "" for page in pdf_reader.pages])
-        result = text.strip()
+        if USE_GEMINI_OCR_FOR_PDF:
+            # Method 1: Gemini OCR (better accuracy, handles scanned PDFs)
+            prompt = "Extract all text from this PDF document. Return only the text content, preserving the structure and formatting as much as possible."
+            
+            response = await asyncio.to_thread(
+                gemini_model.generate_content,
+                [prompt, {"mime_type": "application/pdf", "data": file_bytes}]
+            )
+            
+            result = response.text.strip()
+            print(f"✓ PDF extracted via Gemini OCR: {file_hash[:8]}")
+        else:
+            # Method 2: PyPDF2 (faster, works for text-based PDFs)
+            pdf_file = io.BytesIO(file_bytes)
+            pdf_reader = PyPDF2.PdfReader(pdf_file)
+            text = "\n".join([page.extract_text() or "" for page in pdf_reader.pages])
+            result = text.strip()
+            print(f"✓ PDF extracted via PyPDF2: {file_hash[:8]}")
+        
         text_cache.set(cache_key, result)
         return result
     except Exception as e:
         print(f"✗ PDF extraction error: {e}")
+        # Fallback: If Gemini OCR fails, try PyPDF2
+        if USE_GEMINI_OCR_FOR_PDF:
+            try:
+                print(f"⚠️ Gemini OCR failed, falling back to PyPDF2...")
+                pdf_file = io.BytesIO(file_bytes)
+                pdf_reader = PyPDF2.PdfReader(pdf_file)
+                text = "\n".join([page.extract_text() or "" for page in pdf_reader.pages])
+                result = text.strip()
+                text_cache.set(cache_key, result)
+                print(f"✓ PDF extracted via PyPDF2 (fallback): {file_hash[:8]}")
+                return result
+            except Exception as fallback_error:
+                print(f"✗ PyPDF2 fallback also failed: {fallback_error}")
+                return None
         return None
 
 # ---------------------------
@@ -450,7 +489,7 @@ async def process_document(file: UploadFile, doc_type: str) -> Dict:
         file_bytes = await file.read()
         file_hash = hash_bytes(file_bytes)
         
-        # Extract text
+        # Extract text using Gemini OCR for both PDFs and images
         if file.filename.lower().endswith(".pdf"):
             text = await extract_pdf_text(file_bytes, file_hash)
         else:
@@ -489,7 +528,7 @@ async def smart_match_and_compare(
     invoices: List[UploadFile] = File(...),
     pos: List[UploadFile] = File(...)
 ):
-    """Single endpoint: Extract, Match, and Compare documents with fixed algorithms"""
+    """Single endpoint: Extract, Match, and Compare documents with Gemini OCR"""
     start_time = time.time()
     
     try:
@@ -621,7 +660,7 @@ async def validate_single_pair(
     invoice: UploadFile = File(...),
     po: UploadFile = File(...)
 ):
-    """Fast validation of single invoice-PO pair with fixed algorithms"""
+    """Fast validation of single invoice-PO pair with Gemini OCR"""
     start_time = time.time()
     
     try:
@@ -704,14 +743,16 @@ async def validate_single_pair(
 async def health():
     return {
         "status": "healthy", 
-        "service": "Fixed Invoice-PO Smart Matcher & Validator",
-        "version": "2.1-FIXED",
-        "fixes": [
-            "Improved item matching with model number detection",
-            "Fixed duplicate matching of PO items",
-            "Better string similarity using SequenceMatcher",
-            "Invoice total calculation verification",
-            "Enhanced logging for debugging"
+        "service": "Invoice-PO Smart Matcher with Dual PDF Processing",
+        "version": "3.1-DUAL-MODE",
+        "pdf_extraction_method": "Gemini OCR" if USE_GEMINI_OCR_FOR_PDF else "PyPDF2",
+        "features": [
+            f"PDF: {'Gemini OCR (with PyPDF2 fallback)' if USE_GEMINI_OCR_FOR_PDF else 'PyPDF2 (fast)'}",
+            "Images: Gemini OCR",
+            "Improved item matching with model detection",
+            "Fixed duplicate matching",
+            "Better string similarity",
+            "Invoice calculation verification"
         ]
     }
 
@@ -723,13 +764,13 @@ async def list_endpoints():
                 "method": "POST",
                 "description": "Main endpoint: Extract, match and compare multiple invoices with POs",
                 "input": "Multiple invoice and PO files",
-                "features": ["Parallel processing", "Smart matching", "Fixed item comparison"]
+                "features": ["Parallel processing", f"PDF: {('Gemini OCR' if USE_GEMINI_OCR_FOR_PDF else 'PyPDF2')}", "Smart matching"]
             },
             "/api/validate-single-pair": {
                 "method": "POST", 
                 "description": "Validate single invoice-PO pair quickly",
                 "input": "One invoice file and one PO file",
-                "features": ["Fast validation", "Detailed comparison metrics", "Fixed matching"]
+                "features": ["Fast validation", f"PDF: {('Gemini OCR' if USE_GEMINI_OCR_FOR_PDF else 'PyPDF2')}", "Detailed comparison"]
             },
             "/api/health": {
                 "method": "GET",
@@ -742,6 +783,10 @@ async def list_endpoints():
             "/api/clear-cache": {
                 "method": "POST",
                 "description": "Clear all caches"
+            },
+            "/api/toggle-pdf-method": {
+                "method": "POST",
+                "description": "Toggle between Gemini OCR and PyPDF2 for PDF extraction"
             }
         }
     }
@@ -763,6 +808,33 @@ async def clear_cache():
     data_cache.clear()
     compare_cache.clear()
     return {"status": "cleared"}
+
+
+@app.post("/api/toggle-pdf-method")
+async def toggle_pdf_method():
+    """Toggle between Gemini OCR and PyPDF2 for PDF extraction"""
+    global USE_GEMINI_OCR_FOR_PDF
+    USE_GEMINI_OCR_FOR_PDF = not USE_GEMINI_OCR_FOR_PDF
+    
+    # Clear cache since extraction method changed
+    text_cache.clear()
+    
+    return {
+        "status": "toggled",
+        "current_method": "Gemini OCR" if USE_GEMINI_OCR_FOR_PDF else "PyPDF2",
+        "cache_cleared": True,
+        "description": "Gemini OCR: Better for scanned/image PDFs, slower" if USE_GEMINI_OCR_FOR_PDF else "PyPDF2: Faster for text-based PDFs"
+    }
+
+
+@app.get("/api/pdf-method")
+async def get_pdf_method():
+    """Get the current PDF extraction method"""
+    return {
+        "current_method": "Gemini OCR" if USE_GEMINI_OCR_FOR_PDF else "PyPDF2",
+        "use_gemini_ocr": USE_GEMINI_OCR_FOR_PDF,
+        "description": "Gemini OCR: Better for scanned/image PDFs, slower" if USE_GEMINI_OCR_FOR_PDF else "PyPDF2: Faster for text-based PDFs"
+    }
 
 
 if __name__ == "__main__":

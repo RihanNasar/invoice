@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Upload,
   CheckCircle,
@@ -27,8 +27,25 @@ const InvoicePOMatcher = () => {
   const [processing, setProcessing] = useState(false);
   const [results, setResults] = useState(null);
   const [error, setError] = useState(null);
+  const [useGeminiOCR, setUseGeminiOCR] = useState(true); // Toggle for PDF extraction method
 
   const API_BASE_URL = "http://localhost:8000/api";
+
+  // Fetch current OCR method on component mount
+  useEffect(() => {
+    const fetchOCRMethod = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/pdf-method`);
+        if (response.ok) {
+          const data = await response.json();
+          setUseGeminiOCR(data.use_gemini_ocr);
+        }
+      } catch (err) {
+        console.error("Error fetching OCR method:", err);
+      }
+    };
+    fetchOCRMethod();
+  }, []);
 
   const handleFileUpload = (e, type) => {
     const files = Array.from(e.target.files);
@@ -94,6 +111,24 @@ const InvoicePOMatcher = () => {
     setPOFiles([]);
     setResults(null);
     setError(null);
+  };
+
+  const toggleOCRMethod = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/toggle-pdf-method`, {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to toggle OCR method");
+      }
+
+      const data = await response.json();
+      setUseGeminiOCR(data.current_method === "Gemini OCR");
+      console.log("✓ OCR Method toggled:", data.current_method);
+    } catch (err) {
+      console.error("Error toggling OCR method:", err);
+    }
   };
 
   const exportToPDF = () => {
@@ -654,6 +689,86 @@ const InvoicePOMatcher = () => {
                 </span>
               </div>
             )}
+
+            {/* OCR Method Toggle */}
+            <div
+              style={{
+                background: "rgba(139, 92, 246, 0.05)",
+                border: "1px solid rgba(139, 92, 246, 0.2)",
+                borderRadius: "16px",
+                padding: "20px 24px",
+                marginBottom: "40px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <div style={{ flex: 1 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    marginBottom: "6px",
+                  }}
+                >
+                  <Sparkles size={18} color="#a78bfa" />
+                  <span
+                    style={{
+                      fontSize: "15px",
+                      fontWeight: "700",
+                      color: "#f1f5f9",
+                      letterSpacing: "0.3px",
+                    }}
+                  >
+                    PDF Extraction Method
+                  </span>
+                </div>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: "13px",
+                    color: "#94a3b8",
+                    lineHeight: "1.5",
+                  }}
+                >
+                  {useGeminiOCR
+                    ? "🤖 Gemini OCR: Best for scanned/image PDFs (slower, more accurate)"
+                    : "⚡ PyPDF2: Fast for text-based PDFs (quick, efficient)"}
+                </p>
+              </div>
+              <div
+                onClick={toggleOCRMethod}
+                style={{
+                  width: "56px",
+                  height: "32px",
+                  background: useGeminiOCR
+                    ? "linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)"
+                    : "rgba(148, 163, 184, 0.2)",
+                  borderRadius: "16px",
+                  position: "relative",
+                  cursor: "pointer",
+                  transition: "all 0.3s ease",
+                  boxShadow: useGeminiOCR
+                    ? "0 4px 12px rgba(139, 92, 246, 0.4)"
+                    : "none",
+                }}
+              >
+                <div
+                  style={{
+                    width: "26px",
+                    height: "26px",
+                    background: "white",
+                    borderRadius: "50%",
+                    position: "absolute",
+                    top: "3px",
+                    left: useGeminiOCR ? "27px" : "3px",
+                    transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.2)",
+                  }}
+                />
+              </div>
+            </div>
 
             <div
               style={{
