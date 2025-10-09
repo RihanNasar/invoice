@@ -16,7 +16,10 @@ An intelligent document processing system that automatically matches invoices wi
 
 ## 🛠️ Tech Stack
 
+https://www.loom.com/share/61177a613f42404b96dd2470c5062545?sid=580c88c8-b57d-4118-ae57-a6986921e2e4
+
 ### Backend
+
 - **Framework**: FastAPI 0.104.1
 - **Server**: Uvicorn with ASGI support
 - **AI/OCR**: Google Gemini 2.5-flash API
@@ -26,6 +29,7 @@ An intelligent document processing system that automatically matches invoices wi
 - **Async Processing**: Python asyncio
 
 ### Frontend
+
 - **Framework**: React 18+ with Hooks
 - **Build Tool**: Vite
 - **Icons**: Lucide React
@@ -34,6 +38,7 @@ An intelligent document processing system that automatically matches invoices wi
 - **HTTP Client**: Fetch API
 
 ### Infrastructure
+
 - **Language**: Python 3.8+, JavaScript ES6+
 - **Package Managers**: pip (Python), pnpm (Node.js)
 - **CORS**: Enabled for cross-origin requests
@@ -69,11 +74,13 @@ invoice/
 ### 1. 🔧 Backend Setup
 
 #### Step 1: Navigate to Backend Directory
+
 ```bash
 cd backend
 ```
 
 #### Step 2: Create Python Virtual Environment
+
 ```bash
 # Create virtual environment
 python -m venv venv
@@ -88,11 +95,13 @@ source venv/bin/activate
 ```
 
 #### Step 3: Install Dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
 #### Step 4: Set Environment Variables
+
 ```bash
 # Option A: Set temporarily (current session only)
 # Windows PowerShell:
@@ -107,6 +116,7 @@ echo GEMINI_API_KEY=your-gemini-api-key-here > .env
 ```
 
 #### Step 5: Run Backend Server
+
 ```bash
 # Development mode with auto-reload
 python app.py
@@ -120,11 +130,13 @@ uvicorn app:app --reload --host 0.0.0.0 --port 8000
 ### 2. 🎨 Frontend Setup
 
 #### Step 1: Navigate to Frontend Directory
+
 ```bash
 cd ../frontend
 ```
 
 #### Step 2: Install Dependencies
+
 ```bash
 # Install using pnpm (recommended)
 pnpm install
@@ -134,6 +146,7 @@ npm install
 ```
 
 #### Step 3: Run Development Server
+
 ```bash
 # Start development server
 pnpm run dev
@@ -147,24 +160,29 @@ npm run dev
 ## 📖 Usage Guide
 
 ### 1. **Upload Documents**
+
 - Drag & drop or click to upload invoice files (PDF, JPG, PNG)
 - Add corresponding purchase order files
 - Supports multiple files simultaneously
 
 ### 2. **Configure OCR Method**
+
 - Toggle between **Gemini OCR** (better for scanned PDFs) and **PyPDF2** (faster for text-based PDFs)
 - Settings persist across sessions
 
 ### 3. **Process & Match**
+
 - Click "Smart Match & Validate All" to start processing
 - AI will extract data, match documents, and validate differences
 
 ### 4. **Review Results**
+
 - View match confidence scores and validation status
 - See detailed breakdowns of matched/mismatched items
 - Review vendor similarity and amount differences
 
 ### 5. **Export Reports**
+
 - Generate professional PDF reports with validation results
 - Each match gets a separate page with complete details
 
@@ -188,29 +206,32 @@ ABSOLUTE_TOLERANCE = 100.0    # $100 absolute tolerance
 
 ### API Endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/health` | GET | Health check and service info |
-| `/api/smart-match-and-compare` | POST | Main processing endpoint |
-| `/api/validate-single-pair` | POST | Single document pair validation |
-| `/api/toggle-pdf-method` | POST | Switch OCR method |
-| `/api/pdf-method` | GET | Get current OCR method |
-| `/api/cache-stats` | GET | View cache statistics |
-| `/api/clear-cache` | POST | Clear all caches |
+| Endpoint                       | Method | Description                     |
+| ------------------------------ | ------ | ------------------------------- |
+| `/api/health`                  | GET    | Health check and service info   |
+| `/api/smart-match-and-compare` | POST   | Main processing endpoint        |
+| `/api/validate-single-pair`    | POST   | Single document pair validation |
+| `/api/toggle-pdf-method`       | POST   | Switch OCR method               |
+| `/api/pdf-method`              | GET    | Get current OCR method          |
+| `/api/cache-stats`             | GET    | View cache statistics           |
+| `/api/clear-cache`             | POST   | Clear all caches                |
 
 ## 🧪 Testing
 
 ### Test Backend Health
+
 ```bash
 curl http://localhost:8000/api/health
 ```
 
 ### Test OCR Method Toggle
+
 ```bash
 curl -X POST http://localhost:8000/api/toggle-pdf-method
 ```
 
 ### Test Single Document Validation
+
 ```bash
 curl -X POST http://localhost:8000/api/validate-single-pair \
   -F "invoice=@sample-invoice.pdf" \
@@ -222,6 +243,7 @@ curl -X POST http://localhost:8000/api/validate-single-pair \
 ### Common Issues
 
 **1. ModuleNotFoundError**
+
 ```bash
 # Ensure virtual environment is activated
 .\venv\Scripts\activate
@@ -229,25 +251,28 @@ pip install -r requirements.txt
 ```
 
 **2. Port 8000 already in use**
+
 ```bash
 # Use different port
 uvicorn app:app --reload --port 8001
 ```
 
 **3. Gemini API errors**
+
 ```bash
 # Verify API key is set
 echo $env:GEMINI_API_KEY  # PowerShell
 ```
 
 **4. CORS errors in browser**
+
 - Ensure backend is running on `localhost:8000`
 - Check that CORS is enabled in FastAPI (already configured)
 
 ### Performance Tips
 
 1. **Use PyPDF2 for text-based PDFs** - Toggle to PyPDF2 mode for faster processing
-2. **Batch processing** - Upload multiple files simultaneously for parallel processing  
+2. **Batch processing** - Upload multiple files simultaneously for parallel processing
 3. **Monitor cache usage** - Check `/api/cache-stats` for optimization opportunities
 4. **Clear cache periodically** - Use `/api/clear-cache` after method changes
 
@@ -305,4 +330,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 **Made with ❤️ for intelligent document processing**
 
-*For support or questions, please open an issue on GitHub.*
+_For support or questions, please open an issue on GitHub._

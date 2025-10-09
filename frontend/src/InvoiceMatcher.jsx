@@ -27,7 +27,7 @@ const InvoicePOMatcher = () => {
   const [processing, setProcessing] = useState(false);
   const [results, setResults] = useState(null);
   const [error, setError] = useState(null);
-  const [useGeminiOCR, setUseGeminiOCR] = useState(true); // Toggle for PDF extraction method
+  const [useGeminiOCR, setUseGeminiOCR] = useState(false); // Toggle for PDF extraction method
 
   const API_BASE_URL = "http://localhost:8000/api";
 
